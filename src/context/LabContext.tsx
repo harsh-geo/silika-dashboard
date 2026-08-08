@@ -42,20 +42,9 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [isInitialized, setIsInitialized] = useState(false);
 
-  // Initialize Firestore with mock data if empty
+  // Firebase is now initialized
   useEffect(() => {
-    const seedData = async () => {
-      const instSnap = await getDocs(collection(db, 'instruments'));
-      if (instSnap.empty) {
-        initialInstruments.forEach(inst => setDoc(doc(db, 'instruments', inst.id), inst));
-        initialCylinders.forEach(cyl => setDoc(doc(db, 'cylinders', cyl.id), cyl));
-        initialConsumables.forEach(cons => setDoc(doc(db, 'consumables', cons.id), cons));
-        initialActivityLogs.forEach(log => setDoc(doc(db, 'activityLogs', log.id), log));
-      }
-      setIsInitialized(true);
-    };
-    
-    seedData();
+    setIsInitialized(true);
   }, []);
 
   // Set up real-time listeners
