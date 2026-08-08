@@ -1,6 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { db } from '@/lib/firebase';
+import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, query, orderBy, getDocs } from 'firebase/firestore';
 import {
   Instrument,
   Cylinder,
@@ -34,55 +36,77 @@ interface LabContextType {
 const LabContext = createContext<LabContextType | undefined>(undefined);
 
 export function LabProvider({ children }: { children: React.ReactNode }) {
-  const [instruments, setInstruments] = useState<Instrument[]>(initialInstruments);
-  const [cylinders, setCylinders] = useState<Cylinder[]>(initialCylinders);
-  const [consumables, setConsumables] = useState<Consumable[]>(initialConsumables);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(initialActivityLogs);
+  const [instruments, setInstruments] = useState<Instrument[]>([]);
+  const [cylinders, setCylinders] = useState<Cylinder[]>([]);
+  const [consumables, setConsumables] = useState<Consumable[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
+  const [isInitialized, setIsInitialized] = useState(false);
 
-  // Load from localStorage on mount
+  // Initialize Firestore with mock data if empty
   useEffect(() => {
-    const storedInstruments = localStorage.getItem('silika_instruments');
-    const storedCylinders = localStorage.getItem('silika_cylinders');
-    const storedConsumables = localStorage.getItem('silika_consumables');
-    const storedLogs = localStorage.getItem('silika_logs');
-
-    if (storedInstruments) setInstruments(JSON.parse(storedInstruments));
-    if (storedCylinders) setCylinders(JSON.parse(storedCylinders));
-    if (storedConsumables) setConsumables(JSON.parse(storedConsumables));
-    if (storedLogs) setActivityLogs(JSON.parse(storedLogs));
+    const seedData = async () => {
+      const instSnap = await getDocs(collection(db, 'instruments'));
+      if (instSnap.empty) {
+        initialInstruments.forEach(inst => setDoc(doc(db, 'instruments', inst.id), inst));
+        initialCylinders.forEach(cyl => setDoc(doc(db, 'cylinders', cyl.id), cyl));
+        initialConsumables.forEach(cons => setDoc(doc(db, 'consumables', cons.id), cons));
+        initialActivityLogs.forEach(log => setDoc(doc(db, 'activityLogs', log.id), log));
+      }
+      setIsInitialized(true);
+    };
+    
+    seedData();
   }, []);
 
-  // Save to localStorage when state changes
+  // Set up real-time listeners
   useEffect(() => {
-    localStorage.setItem('silika_instruments', JSON.stringify(instruments));
-  }, [instruments]);
+    if (!isInitialized) return;
 
-  useEffect(() => {
-    localStorage.setItem('silika_cylinders', JSON.stringify(cylinders));
-  }, [cylinders]);
+    const unsubInstruments = onSnapshot(collection(db, 'instruments'), (snapshot) => {
+      const data: Instrument[] = [];
+      snapshot.forEach((doc) => data.push(doc.data() as Instrument));
+      setInstruments(data);
+    });
 
-  useEffect(() => {
-    localStorage.setItem('silika_consumables', JSON.stringify(consumables));
-  }, [consumables]);
+    const unsubCylinders = onSnapshot(collection(db, 'cylinders'), (snapshot) => {
+      const data: Cylinder[] = [];
+      snapshot.forEach((doc) => data.push(doc.data() as Cylinder));
+      setCylinders(data);
+    });
 
-  useEffect(() => {
-    localStorage.setItem('silika_logs', JSON.stringify(activityLogs));
-  }, [activityLogs]);
+    const unsubConsumables = onSnapshot(collection(db, 'consumables'), (snapshot) => {
+      const data: Consumable[] = [];
+      snapshot.forEach((doc) => data.push(doc.data() as Consumable));
+      setConsumables(data);
+    });
 
-  const addActivityLog = (type: ActivityLog['type'], message: string) => {
+    const qLogs = query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'));
+    const unsubLogs = onSnapshot(qLogs, (snapshot) => {
+      const data: ActivityLog[] = [];
+      snapshot.forEach((doc) => data.push(doc.data() as ActivityLog));
+      setActivityLogs(data);
+    });
+
+    return () => {
+      unsubInstruments();
+      unsubCylinders();
+      unsubConsumables();
+      unsubLogs();
+    };
+  }, [isInitialized]);
+
+  const addActivityLog = async (type: ActivityLog['type'], message: string) => {
     const newLog: ActivityLog = {
       id: `log-${Date.now()}`,
       timestamp: new Date().toISOString(),
       type,
       message,
     };
-    setActivityLogs((prev) => [newLog, ...prev]);
+    await setDoc(doc(db, 'activityLogs', newLog.id), newLog);
   };
 
-  const updateInstrument = (id: string, updates: Partial<Instrument>) => {
-    setInstruments((prev) =>
-      prev.map((inst) => (inst.id === id ? { ...inst, ...updates } : inst))
-    );
+  const updateInstrument = async (id: string, updates: Partial<Instrument>) => {
+    await updateDoc(doc(db, 'instruments', id), updates);
     if (updates.status) {
       let msg = `Instrument ${id} status changed to ${updates.status}`;
       if (updates.status === 'In Use' && updates.operator) {
@@ -92,63 +116,56 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const addInstrument = (instrument: Omit<Instrument, 'id'>) => {
+  const addInstrument = async (instrument: Omit<Instrument, 'id'>) => {
     const newId = `inst-${Date.now()}`;
     const newInst: Instrument = { ...instrument, id: newId };
-    setInstruments((prev) => [...prev, newInst]);
+    await setDoc(doc(db, 'instruments', newId), newInst);
     addActivityLog('Instrument', `New instrument added: ${instrument.name}`);
   };
 
-  const removeInstrument = (id: string) => {
-    setInstruments((prev) => prev.filter((inst) => inst.id !== id));
+  const removeInstrument = async (id: string) => {
+    await deleteDoc(doc(db, 'instruments', id));
   };
 
-  const addCylinder = (cylinder: Omit<Cylinder, 'id'>) => {
+  const addCylinder = async (cylinder: Omit<Cylinder, 'id'>) => {
     const newId = `cyl-${Date.now()}`;
     const newCyl: Cylinder = { ...cylinder, id: newId };
-    setCylinders((prev) => [...prev, newCyl]);
+    await setDoc(doc(db, 'cylinders', newId), newCyl);
   };
 
-  const updateCylinderPressure = (id: string, newPressure: number) => {
-    setCylinders((prev) =>
-      prev.map((cyl) => (cyl.id === id ? { ...cyl, currentPressure: newPressure } : cyl))
-    );
+  const updateCylinderPressure = async (id: string, newPressure: number) => {
+    await updateDoc(doc(db, 'cylinders', id), { currentPressure: newPressure });
   };
 
-  const updateCylinder = (id: string, updates: Partial<Cylinder>) => {
-    setCylinders((prev) =>
-      prev.map((cyl) => (cyl.id === id ? { ...cyl, ...updates } : cyl))
-    );
+  const updateCylinder = async (id: string, updates: Partial<Cylinder>) => {
+    await updateDoc(doc(db, 'cylinders', id), updates);
   };
 
-  const removeCylinder = (id: string) => {
-    setCylinders((prev) => prev.filter((cyl) => cyl.id !== id));
+  const removeCylinder = async (id: string) => {
+    await deleteDoc(doc(db, 'cylinders', id));
   };
 
-  const addConsumable = (consumable: Omit<Consumable, 'id'>) => {
+  const addConsumable = async (consumable: Omit<Consumable, 'id'>) => {
     const newId = `cons-${Date.now()}`;
     const newCons: Consumable = { ...consumable, id: newId };
-    setConsumables((prev) => [...prev, newCons]);
+    await setDoc(doc(db, 'consumables', newId), newCons);
   };
 
-  const useConsumable = (id: string, amount: number) => {
-    setConsumables((prev) =>
-      prev.map((cons) =>
-        cons.id === id
-          ? { ...cons, stockLevel: Math.max(0, cons.stockLevel - amount) }
-          : cons
-      )
-    );
+  const useConsumable = async (id: string, amount: number) => {
+    const cons = consumables.find((c) => c.id === id);
+    if (cons) {
+      await updateDoc(doc(db, 'consumables', id), {
+        stockLevel: Math.max(0, cons.stockLevel - amount)
+      });
+    }
   };
 
-  const updateConsumable = (id: string, updates: Partial<Consumable>) => {
-    setConsumables((prev) =>
-      prev.map((cons) => (cons.id === id ? { ...cons, ...updates } : cons))
-    );
+  const updateConsumable = async (id: string, updates: Partial<Consumable>) => {
+    await updateDoc(doc(db, 'consumables', id), updates);
   };
 
-  const removeConsumable = (id: string) => {
-    setConsumables((prev) => prev.filter((cons) => cons.id !== id));
+  const removeConsumable = async (id: string) => {
+    await deleteDoc(doc(db, 'consumables', id));
   };
 
   return (
