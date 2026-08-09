@@ -47,7 +47,7 @@ export function Navigation() {
       </aside>
 
       {/* Mobile Bottom Bar */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 glass-panel border-t border-[var(--glass-border)] bg-[var(--panel-bg)]/90 flex justify-around p-3 pb-safe">
+      <nav className="md:hidden shrink-0 glass-panel border-t border-[var(--glass-border)] bg-[var(--panel-bg)]/90 flex justify-around p-3 pb-safe z-50">
         {navItems.map((item) => {
           const isActive = pathname === item.href;
           const Icon = item.icon;

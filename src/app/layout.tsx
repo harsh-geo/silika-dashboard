@@ -30,9 +30,9 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <LabProvider>
-          <div className="flex h-[100dvh] overflow-hidden bg-[var(--background)]">
+          <div className="flex flex-col-reverse md:flex-row h-[100dvh] overflow-hidden bg-[var(--background)]">
             <Navigation />
-            <main className="flex-1 overflow-y-auto p-4 md:p-8 pb-32 md:pb-8">
+            <main className="flex-1 overflow-y-auto p-4 md:p-8">
               <div className="max-w-7xl mx-auto h-full">
                 {children}
               </div>
