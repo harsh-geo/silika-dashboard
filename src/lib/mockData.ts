@@ -45,6 +45,7 @@ export interface Consumable {
   unit: string;
   minThreshold: number;
   category: 'Glassware' | 'Chemicals' | 'Other';
+  comments?: InstrumentComment[];
 }
 
 export interface ActivityLog {

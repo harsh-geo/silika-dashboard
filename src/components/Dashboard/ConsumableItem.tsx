@@ -1,8 +1,8 @@
 'use client';
 
-import { Consumable } from '@/lib/mockData';
+import { Consumable, InstrumentComment } from '@/lib/mockData';
 import { useLabContext } from '@/context/LabContext';
-import { Minus, AlertCircle, Trash2, Package, Edit2 } from 'lucide-react';
+import { Minus, AlertCircle, Trash2, Package, Edit2, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { Modal } from './../ui/Modal';
 
@@ -10,6 +10,10 @@ export function ConsumableItem({ item }: { item: Consumable }) {
   const { useConsumable, removeConsumable, updateConsumable } = useLabContext();
   
   const [useAmount, setUseAmount] = useState('1');
+  const [showComments, setShowComments] = useState(false);
+  const [newCommentText, setNewCommentText] = useState('');
+  
+  const commentsArray = item.comments || [];
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editData, setEditData] = useState({
     name: item.name,
@@ -29,6 +33,20 @@ export function ConsumableItem({ item }: { item: Consumable }) {
     setIsEditModalOpen(false);
   };
   
+  const handlePostComment = () => {
+    if (!newCommentText.trim()) return;
+    const newComment: InstrumentComment = {
+      id: `comment-${Date.now()}`,
+      text: newCommentText.trim(),
+      timestamp: new Date().toISOString(),
+      operator: 'Inventory Operator' // No specific operator tracking for consumables, so use a default or generic name
+    };
+    const updatedComments = [...commentsArray, newComment];
+    updateConsumable(item.id, { comments: updatedComments });
+    setNewCommentText('');
+    setShowComments(true);
+  };
+
   const isLow = item.stockLevel <= item.minThreshold;
 
   return (
@@ -103,6 +121,53 @@ export function ConsumableItem({ item }: { item: Consumable }) {
           >
             <Minus size={14} className="mr-1" />
             Use
+          </button>
+        </div>
+      </div>
+
+      <div className="pt-3 border-t border-[var(--glass-border)]">
+        <div className="flex justify-between items-center mb-2">
+          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Comments</label>
+          <button 
+            onClick={() => setShowComments(!showComments)}
+            className="text-xs text-[var(--slate-blue)] hover:underline focus:outline-none"
+          >
+            {showComments ? 'Hide Comments' : `View Comments (${commentsArray.length})`}
+          </button>
+        </div>
+        
+        {showComments && (
+          <div className="space-y-2 mb-3 max-h-40 overflow-y-auto pr-1">
+            {commentsArray.length === 0 ? (
+              <p className="text-sm text-gray-500 italic">No comments yet.</p>
+            ) : (
+              commentsArray.map(c => (
+                <div key={c.id} className="bg-[var(--background)] p-2 rounded-lg border border-[var(--glass-border)] shadow-sm">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-xs font-semibold text-[var(--foreground)]">{c.operator}</span>
+                    <span className="text-[10px] text-gray-500">{new Date(c.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                  </div>
+                  <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{c.text}</p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        <textarea 
+          value={newCommentText}
+          onChange={(e) => setNewCommentText(e.target.value)}
+          className="w-full bg-[var(--background)] border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--slate-blue)] resize-none"
+          rows={2}
+          placeholder="Add a new comment..."
+        />
+        <div className="flex justify-end mt-2">
+          <button 
+            onClick={handlePostComment}
+            disabled={!newCommentText.trim()}
+            className="bg-[var(--slate-blue)] hover:bg-[var(--slate-blue-dark)] text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Post Comment
           </button>
         </div>
       </div>
