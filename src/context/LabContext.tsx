@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { db } from '@/lib/firebase';
-import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, query, orderBy, getDocs } from 'firebase/firestore';
+import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, query, orderBy, getDocs, getDoc } from 'firebase/firestore';
 import {
   Instrument,
   Cylinder,
@@ -96,11 +96,34 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
 
   const updateInstrument = async (id: string, updates: Partial<Instrument>) => {
     await updateDoc(doc(db, 'instruments', id), updates);
-    if (updates.status) {
-      let msg = `Instrument ${id} status changed to ${updates.status}`;
-      if (updates.status === 'In Use' && updates.operator) {
-        msg = `${updates.operator} started run on ${id}.`;
+    
+    let instName = id;
+    const inst = instruments.find(i => i.id === id);
+    if (inst) {
+      instName = inst.name;
+    } else {
+      const docSnap = await getDoc(doc(db, 'instruments', id));
+      if (docSnap.exists()) {
+        instName = docSnap.data().name;
       }
+    }
+
+    if (updates.status) {
+      let msg = `Instrument ${instName} status changed to ${updates.status}`;
+      
+      if (updates.status === 'In Use' && updates.operator) {
+        msg = `${updates.operator} started run on ${instName}`;
+        if (updates.samples) msg += ` with ${updates.samples} samples`;
+        if (updates.expectedTime) msg += ` (Expected time: ${updates.expectedTime})`;
+        msg += '.';
+      } else if (updates.status === 'Maintenance') {
+        msg = `Instrument ${instName} under maintenance. Contact: ${updates.contactPerson || 'N/A'}. Cause: ${updates.causeOfProblem || 'N/A'}.`;
+      } else if (updates.status === 'Idle' && updates.summaryOfSolution) {
+        msg = `Instrument ${instName} marked available. Solution: ${updates.summaryOfSolution}`;
+      } else if (updates.status === 'Idle') {
+        msg = `Instrument ${instName} run marked as complete.`;
+      }
+      
       addActivityLog('Instrument', msg);
     }
   };

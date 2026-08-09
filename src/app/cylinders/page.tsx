@@ -14,6 +14,9 @@ export default function CylindersPage() {
     name: '',
     type: 'Carrier',
     installDate: new Date().toISOString().split('T')[0],
+    labLocation: 'E043',
+    operatorName: '',
+    updateFrequencyDays: 7,
   });
 
   const handleAddSubmit = (e: React.FormEvent) => {
@@ -27,10 +30,15 @@ export default function CylindersPage() {
       maxPressure: 2000,
       threshold: 200,
       installDate: formData.installDate,
+      labLocation: formData.labLocation as 'E043' | 'E138',
+      operatorName: formData.operatorName,
+      updateFrequencyDays: formData.updateFrequencyDays,
+      lastUpdated: new Date().toISOString(),
+      comments: []
     });
     
     setIsAddModalOpen(false);
-    setFormData({ name: '', type: 'Carrier', installDate: new Date().toISOString().split('T')[0] });
+    setFormData({ name: '', type: 'Carrier', installDate: new Date().toISOString().split('T')[0], labLocation: 'E043', operatorName: '', updateFrequencyDays: 7 });
   };
 
   return (
@@ -87,6 +95,7 @@ export default function CylindersPage() {
               >
                 <option value="Carrier">Carrier</option>
                 <option value="Reference">Reference</option>
+                <option value="Drying">Drying</option>
               </select>
             </div>
             <div>
@@ -99,6 +108,42 @@ export default function CylindersPage() {
                 className="w-full bg-[var(--background)] border border-[var(--glass-border)] rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--slate-blue)]"
               />
             </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Lab Location</label>
+              <select
+                value={formData.labLocation}
+                onChange={(e) => setFormData({ ...formData, labLocation: e.target.value })}
+                className="w-full bg-[var(--background)] border border-[var(--glass-border)] rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--slate-blue)]"
+              >
+                <option value="E043">E043</option>
+                <option value="E138">E138</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Operator Name</label>
+              <input
+                type="text"
+                required
+                value={formData.operatorName}
+                onChange={(e) => setFormData({ ...formData, operatorName: e.target.value })}
+                className="w-full bg-[var(--background)] border border-[var(--glass-border)] rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--slate-blue)]"
+                placeholder="e.g., Dr. Smith"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Update Frequency (Days)</label>
+            <input
+              type="number"
+              min="1"
+              required
+              value={formData.updateFrequencyDays}
+              onChange={(e) => setFormData({ ...formData, updateFrequencyDays: parseInt(e.target.value) || 1 })}
+              className="w-full bg-[var(--background)] border border-[var(--glass-border)] rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--slate-blue)]"
+              placeholder="e.g., 7"
+            />
           </div>
           <div className="pt-4 flex justify-end gap-3">
             <button

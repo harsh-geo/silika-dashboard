@@ -1,15 +1,24 @@
 'use client';
 
-import { Cylinder } from '@/lib/mockData';
+import { Cylinder, InstrumentComment } from '@/lib/mockData';
 import { useLabContext } from '@/context/LabContext';
-import { AlertTriangle, Droplet, Trash2, Edit2 } from 'lucide-react';
+import { AlertTriangle, Droplet, Trash2, Edit2, Clock, MapPin, User, MessageSquare } from 'lucide-react';
 import { useState } from 'react';
 import { Modal } from './../ui/Modal';
 
 export function CylinderCard({ cylinder }: { cylinder: Cylinder }) {
-  const { updateCylinderPressure, updateCylinder, removeCylinder } = useLabContext();
+  const { updateCylinder, removeCylinder } = useLabContext();
   const [isUpdating, setIsUpdating] = useState(false);
   const [newPressure, setNewPressure] = useState(cylinder.currentPressure.toString());
+  const [showComments, setShowComments] = useState(false);
+  const [newCommentText, setNewCommentText] = useState('');
+  
+  const lastUpdated = cylinder.lastUpdated ? new Date(cylinder.lastUpdated) : null;
+  const updateFrequencyDays = cylinder.updateFrequencyDays || 7;
+  const daysSinceUpdate = lastUpdated ? (new Date().getTime() - lastUpdated.getTime()) / (1000 * 3600 * 24) : 0;
+  const isOverdue = !!lastUpdated && daysSinceUpdate > updateFrequencyDays;
+
+  const commentsArray = cylinder.comments || [];
   
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editData, setEditData] = useState({
@@ -36,9 +45,26 @@ export function CylinderCard({ cylinder }: { cylinder: Cylinder }) {
   const handleUpdate = () => {
     const pressure = parseFloat(newPressure);
     if (!isNaN(pressure) && pressure >= 0) {
-      updateCylinderPressure(cylinder.id, pressure);
+      updateCylinder(cylinder.id, { 
+        currentPressure: pressure,
+        lastUpdated: new Date().toISOString()
+      });
     }
     setIsUpdating(false);
+  };
+
+  const handlePostComment = () => {
+    if (!newCommentText.trim()) return;
+    const newComment: InstrumentComment = {
+      id: `comment-${Date.now()}`,
+      text: newCommentText.trim(),
+      timestamp: new Date().toISOString(),
+      operator: cylinder.operatorName || 'Unknown'
+    };
+    const updatedComments = [...commentsArray, newComment];
+    updateCylinder(cylinder.id, { comments: updatedComments });
+    setNewCommentText('');
+    setShowComments(true);
   };
 
   return (
@@ -55,6 +81,11 @@ export function CylinderCard({ cylinder }: { cylinder: Cylinder }) {
         </div>
         
         <div className="flex gap-2 items-center shrink-0">
+          {isOverdue && !isLow && (
+            <div className="text-[var(--warning)] bg-yellow-100 dark:bg-yellow-900/30 p-2 rounded-full" title={`Pressure not updated in ${Math.round(daysSinceUpdate)} days`}>
+              <Clock size={20} className="animate-pulse" />
+            </div>
+          )}
           {isLow && (
             <div className="text-[var(--danger)] bg-red-100 dark:bg-red-900/30 p-2 rounded-full">
               <AlertTriangle size={20} className="animate-pulse" />
@@ -111,9 +142,76 @@ export function CylinderCard({ cylinder }: { cylinder: Cylinder }) {
             <span className="text-sm font-medium text-[var(--foreground)]">{cylinder.installDate}</span>
           </div>
         )}
+        {cylinder.labLocation && (
+          <div className="mt-2 pt-2 border-t border-[var(--glass-border)] flex justify-between items-center">
+            <span className="text-xs text-gray-500 flex items-center"><MapPin size={12} className="mr-1" /> Location</span>
+            <span className="text-sm font-medium text-[var(--foreground)]">{cylinder.labLocation}</span>
+          </div>
+        )}
+        {cylinder.operatorName && (
+          <div className="mt-2 pt-2 border-t border-[var(--glass-border)] flex justify-between items-center">
+            <span className="text-xs text-gray-500 flex items-center"><User size={12} className="mr-1" /> Operator</span>
+            <span className="text-sm font-medium text-[var(--foreground)]">{cylinder.operatorName}</span>
+          </div>
+        )}
+        {cylinder.lastUpdated && (
+          <div className="mt-2 pt-2 border-t border-[var(--glass-border)] flex justify-between items-center">
+            <span className="text-xs text-gray-500 flex items-center"><Clock size={12} className="mr-1" /> Last Updated</span>
+            <span className={`text-sm font-medium ${isOverdue ? 'text-[var(--warning)]' : 'text-[var(--foreground)]'}`}>
+              {lastUpdated?.toLocaleDateString()}
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="mt-6 pt-4 border-t border-[var(--glass-border)]">
+      <div className="mt-4 pt-3 border-t border-[var(--glass-border)]">
+        <div className="flex justify-between items-center mb-2">
+          <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Comments</label>
+          <button 
+            onClick={() => setShowComments(!showComments)}
+            className="text-xs text-[var(--slate-blue)] hover:underline focus:outline-none"
+          >
+            {showComments ? 'Hide Comments' : `View Comments (${commentsArray.length})`}
+          </button>
+        </div>
+        
+        {showComments && (
+          <div className="space-y-2 mb-3 max-h-40 overflow-y-auto pr-1">
+            {commentsArray.length === 0 ? (
+              <p className="text-sm text-gray-500 italic">No comments yet.</p>
+            ) : (
+              commentsArray.map(c => (
+                <div key={c.id} className="bg-[var(--background)] p-2 rounded-lg border border-[var(--glass-border)] shadow-sm">
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-xs font-semibold text-[var(--foreground)]">{c.operator}</span>
+                    <span className="text-[10px] text-gray-500">{new Date(c.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                  </div>
+                  <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{c.text}</p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        <textarea 
+          value={newCommentText}
+          onChange={(e) => setNewCommentText(e.target.value)}
+          className="w-full bg-[var(--background)] border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--slate-blue)] resize-none"
+          rows={2}
+          placeholder="Add a new comment..."
+        />
+        <div className="flex justify-end mt-2">
+          <button 
+            onClick={handlePostComment}
+            disabled={!newCommentText.trim()}
+            className="bg-[var(--slate-blue)] hover:bg-[var(--slate-blue-dark)] text-white px-3 py-1.5 rounded-lg text-xs font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            Post Comment
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 pt-4 border-t border-[var(--glass-border)]">
         {isUpdating ? (
           <div className="flex gap-2 items-center">
             <input 
@@ -174,6 +272,7 @@ export function CylinderCard({ cylinder }: { cylinder: Cylinder }) {
               >
                 <option value="Carrier">Carrier</option>
                 <option value="Reference">Reference</option>
+                <option value="Drying">Drying</option>
               </select>
             </div>
             <div>

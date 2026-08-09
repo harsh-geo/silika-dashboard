@@ -1,9 +1,9 @@
 'use client';
 
-import { Instrument } from '@/lib/mockData';
+import { Instrument, InstrumentComment } from '@/lib/mockData';
 import { useLabContext } from '@/context/LabContext';
-import { Play, CheckCircle2, Settings, User, Wrench, Trash2, Edit2 } from 'lucide-react';
-import { useState } from 'react';
+import { Play, CheckCircle2, Settings, User, Wrench, Trash2, Edit2, Beaker, Clock, MessageSquare } from 'lucide-react';
+import { useState, useEffect } from 'react';
 import { Modal } from './../ui/Modal';
 
 export function InstrumentCard({ instrument }: { instrument: Instrument }) {
@@ -11,39 +11,97 @@ export function InstrumentCard({ instrument }: { instrument: Instrument }) {
   
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editName, setEditName] = useState(instrument.name);
+  const [newCommentText, setNewCommentText] = useState('');
+  const [showComments, setShowComments] = useState(false);
+
+  const commentsArray = Array.isArray(instrument.comments) ? instrument.comments : [];
 
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (editName.trim()) {
-      updateInstrument(instrument.id, { name: editName.trim() });
-      setIsEditModalOpen(false);
+      if (confirm('Are you sure you want to save these changes?')) {
+        updateInstrument(instrument.id, { name: editName.trim() });
+        setIsEditModalOpen(false);
+      }
     }
   };
 
   const handleStartRun = () => {
-    // Basic mock implementation for starting a run
     const operatorName = prompt('Enter Operator Name:');
     if (!operatorName) return;
     
     const sampleType = prompt('Enter Sample Type:');
     if (!sampleType) return;
+    
+    const samplesStr = prompt('Enter number of samples:');
+    const samples = samplesStr ? parseInt(samplesStr, 10) : undefined;
+    
+    const expectedTime = prompt('Enter expected time to finish (e.g., "2 hours"):');
+
     updateInstrument(instrument.id, {
       status: 'In Use',
       operator: operatorName,
       sampleType,
+      samples: !isNaN(samples as number) ? samples : null,
+      expectedTime: expectedTime || null,
       startTime: new Date().toISOString(),
       estimatedEndTime: null,
+      comments: [],
     });
   };
 
   const handleMarkComplete = () => {
-    updateInstrument(instrument.id, {
-      status: 'Idle',
-      operator: '',
-      sampleType: '',
-      startTime: null,
-      estimatedEndTime: null,
+    if (confirm('Are you sure you want to mark this run as complete?')) {
+      updateInstrument(instrument.id, {
+        status: 'Idle',
+        operator: '',
+        sampleType: '',
+        startTime: null,
+        estimatedEndTime: null,
+        comments: [],
+        samples: null,
+        expectedTime: null,
+      });
+      setShowComments(false);
+    }
+  };
+
+  const handleMarkMaintenance = () => {
+    const contactPerson = prompt('Enter Contact Person for maintenance:');
+    const causeOfProblem = prompt('Enter Cause of Problem:');
+    updateInstrument(instrument.id, { 
+      status: 'Maintenance', 
+      operator: 'Maintenance Staff', 
+      sampleType: 'N/A',
+      contactPerson: contactPerson || null,
+      causeOfProblem: causeOfProblem || null
     });
+  };
+
+  const handleMarkAvailable = () => {
+    const summaryOfSolution = prompt('Enter Summary of Solution:');
+    updateInstrument(instrument.id, { 
+      status: 'Idle', 
+      operator: '', 
+      sampleType: '',
+      summaryOfSolution: summaryOfSolution || null,
+      contactPerson: null,
+      causeOfProblem: null
+    });
+  };
+
+  const handlePostComment = () => {
+    if (!newCommentText.trim()) return;
+    const newComment: InstrumentComment = {
+      id: `comment-${Date.now()}`,
+      text: newCommentText.trim(),
+      timestamp: new Date().toISOString(),
+      operator: instrument.operator || 'Unknown'
+    };
+    const updatedComments = [...commentsArray, newComment];
+    updateInstrument(instrument.id, { comments: updatedComments });
+    setNewCommentText('');
+    setShowComments(true); // show comments automatically when a new one is posted
   };
 
   const statusColors = {
@@ -113,10 +171,93 @@ export function InstrumentCard({ instrument }: { instrument: Instrument }) {
                 {instrument.sampleType}
               </div>
             )}
+
+            {instrument.samples !== undefined && (
+              <div className="flex items-center text-sm text-gray-600 dark:text-gray-300">
+                <Beaker size={16} className="mr-2 text-[var(--slate-blue)]" />
+                <span className="font-medium text-[var(--foreground)] mr-1">Samples:</span> 
+                {instrument.samples}
+              </div>
+            )}
+
+            {instrument.expectedTime && (
+              <div className="flex items-center text-sm text-gray-600 dark:text-gray-300">
+                <Clock size={16} className="mr-2 text-[var(--slate-blue)]" />
+                <span className="font-medium text-[var(--foreground)] mr-1">Expected Time:</span> 
+                {instrument.expectedTime}
+              </div>
+            )}
+            
+            {instrument.status === 'Maintenance' && (
+              <>
+                {instrument.contactPerson && (
+                  <div className="flex items-center text-sm text-gray-600 dark:text-gray-300">
+                    <User size={16} className="mr-2 text-[var(--warning)]" />
+                    <span className="font-medium text-[var(--foreground)] mr-1">Contact:</span> 
+                    {instrument.contactPerson}
+                  </div>
+                )}
+                {instrument.causeOfProblem && (
+                  <div className="flex items-center text-sm text-gray-600 dark:text-gray-300">
+                    <MessageSquare size={16} className="mr-2 text-[var(--warning)]" />
+                    <span className="font-medium text-[var(--foreground)] mr-1">Cause:</span> 
+                    {instrument.causeOfProblem}
+                  </div>
+                )}
+              </>
+            )}
           </>
         )}
-
       </div>
+
+      {instrument.status === 'In Use' && (
+        <div className="mt-4 pt-3 border-t border-[var(--glass-border)]">
+          <div className="flex justify-between items-center mb-2">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wider">Comments</label>
+            <button 
+              onClick={() => setShowComments(!showComments)}
+              className="text-xs text-[var(--slate-blue)] hover:underline focus:outline-none"
+            >
+              {showComments ? 'Hide Comments' : `View Comments (${commentsArray.length})`}
+            </button>
+          </div>
+          
+          {showComments && (
+            <div className="space-y-2 mb-3 max-h-40 overflow-y-auto pr-1">
+              {commentsArray.length === 0 ? (
+                <p className="text-sm text-gray-500 italic">No comments yet.</p>
+              ) : (
+                commentsArray.map(c => (
+                  <div key={c.id} className="bg-[var(--background)] p-2 rounded-lg border border-[var(--glass-border)] shadow-sm">
+                    <div className="flex justify-between items-center mb-1">
+                      <span className="text-xs font-semibold text-[var(--foreground)]">{c.operator}</span>
+                      <span className="text-[10px] text-gray-500">{new Date(c.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
+                    </div>
+                    <p className="text-sm text-[var(--foreground)] whitespace-pre-wrap">{c.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+
+          <textarea 
+            value={newCommentText}
+            onChange={(e) => setNewCommentText(e.target.value)}
+            className="w-full bg-[var(--background)] border border-[var(--glass-border)] rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--slate-blue)] resize-none"
+            rows={2}
+            placeholder="Add a new comment..."
+          />
+          <div className="flex justify-end mt-2">
+            <button
+              onClick={handlePostComment}
+              disabled={!newCommentText.trim()}
+              className="text-xs px-3 py-1 bg-[var(--slate-blue)]/10 text-[var(--slate-blue)] hover:bg-[var(--slate-blue)] hover:text-white rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Post Comment
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 pt-4 border-t border-[var(--glass-border)] flex flex-wrap justify-end gap-3">
         {instrument.status === 'Idle' && (
@@ -129,7 +270,7 @@ export function InstrumentCard({ instrument }: { instrument: Instrument }) {
               Start New Run
             </button>
             <button
-              onClick={() => updateInstrument(instrument.id, { status: 'Maintenance', operator: 'Maintenance Staff', sampleType: 'N/A' })}
+              onClick={handleMarkMaintenance}
               className="flex items-center justify-center px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600 rounded-lg transition-colors font-medium text-sm"
             >
               <Wrench size={16} className="mr-2" />
@@ -148,7 +289,7 @@ export function InstrumentCard({ instrument }: { instrument: Instrument }) {
         )}
         {instrument.status === 'Maintenance' && (
           <button
-            onClick={() => updateInstrument(instrument.id, { status: 'Idle', operator: '', sampleType: '' })}
+            onClick={handleMarkAvailable}
             className="flex items-center justify-center px-4 py-2 bg-gray-500 hover:bg-gray-600 text-white rounded-lg transition-colors font-medium text-sm shadow-md"
           >
             <CheckCircle2 size={16} className="mr-2" />

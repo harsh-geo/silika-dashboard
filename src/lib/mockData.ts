@@ -1,5 +1,12 @@
 export type InstrumentStatus = 'In Use' | 'Idle' | 'Maintenance';
 
+export interface InstrumentComment {
+  id: string;
+  text: string;
+  timestamp: string;
+  operator: string;
+}
+
 export interface Instrument {
   id: string;
   name: string;
@@ -8,6 +15,12 @@ export interface Instrument {
   sampleType: string;
   startTime: string | null;
   estimatedEndTime: string | null;
+  samples?: number | null;
+  expectedTime?: string | null;
+  comments?: InstrumentComment[];
+  contactPerson?: string | null;
+  causeOfProblem?: string | null;
+  summaryOfSolution?: string | null;
 }
 
 export interface Cylinder {
@@ -18,6 +31,11 @@ export interface Cylinder {
   maxPressure: number;
   threshold: number;
   installDate: string;
+  labLocation?: 'E043' | 'E138';
+  operatorName?: string;
+  updateFrequencyDays?: number;
+  lastUpdated?: string;
+  comments?: InstrumentComment[];
 }
 
 export interface Consumable {
@@ -75,6 +93,10 @@ export const initialCylinders: Cylinder[] = [
     maxPressure: 2000,
     threshold: 200,
     installDate: new Date(Date.now() - 1000 * 60 * 60 * 24 * 45).toISOString().split('T')[0],
+    labLocation: 'E043',
+    operatorName: 'Dr. Smith',
+    updateFrequencyDays: 7,
+    lastUpdated: new Date(Date.now() - 1000 * 60 * 60 * 24 * 10).toISOString(), // older than 7 days
   },
   {
     id: 'cyl-2',
