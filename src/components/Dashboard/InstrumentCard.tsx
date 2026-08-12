@@ -206,11 +206,8 @@ export function InstrumentCard({ instrument }: { instrument: Instrument }) {
     Maintenance: 'bg-[var(--warning)] text-white shadow-amber-600',
   };
 
-  // Resolve target end time for CountdownTimer
-  const resolvedTargetEndTime = instrument.estimatedEndTime || 
-    (instrument.status === 'In Use' && instrument.startTime 
-      ? new Date(new Date(instrument.startTime).getTime() + 2 * 60 * 60 * 1000).toISOString() 
-      : null);
+  // Resolve target end time for CountdownTimer (only if explicitly set)
+  const resolvedTargetEndTime = instrument.estimatedEndTime || null;
 
   return (
     <div className="glass-panel rounded-2xl p-6 flex flex-col h-full relative overflow-hidden group">
