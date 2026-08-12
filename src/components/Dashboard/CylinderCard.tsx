@@ -31,8 +31,10 @@ export function CylinderCard({ cylinder }: { cylinder: Cylinder }) {
 
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editData.name.trim()) return;
     updateCylinder(cylinder.id, {
       ...editData,
+      name: editData.name.trim(),
       maxPressure: Number(editData.maxPressure),
       threshold: Number(editData.threshold),
     });
@@ -43,14 +45,15 @@ export function CylinderCard({ cylinder }: { cylinder: Cylinder }) {
   const isLow = cylinder.currentPressure < cylinder.threshold;
 
   const handleUpdate = () => {
+    if (!newPressure || !newPressure.trim()) return;
     const pressure = parseFloat(newPressure);
     if (!isNaN(pressure) && pressure >= 0) {
       updateCylinder(cylinder.id, { 
         currentPressure: pressure,
         lastUpdated: new Date().toISOString()
       });
+      setIsUpdating(false);
     }
-    setIsUpdating(false);
   };
 
   const handlePostComment = () => {

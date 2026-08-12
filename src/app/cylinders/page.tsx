@@ -21,17 +21,17 @@ export default function CylindersPage() {
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) return;
+    if (!formData.name.trim() || !formData.operatorName.trim()) return;
     
     addCylinder({
-      name: formData.name,
+      name: formData.name.trim(),
       type: formData.type,
       currentPressure: 2000,
       maxPressure: 2000,
       threshold: 200,
       installDate: formData.installDate,
       labLocation: formData.labLocation as 'E043' | 'E138',
-      operatorName: formData.operatorName,
+      operatorName: formData.operatorName.trim(),
       updateFrequencyDays: formData.updateFrequencyDays,
       lastUpdated: new Date().toISOString(),
       comments: []

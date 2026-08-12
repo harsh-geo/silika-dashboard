@@ -23,10 +23,10 @@ export default function InventoryPage() {
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name) return;
+    if (!formData.name.trim()) return;
     
     addConsumable({
-      name: formData.name,
+      name: formData.name.trim(),
       unit: formData.unit,
       stockLevel: Number(formData.stockLevel),
       minThreshold: Number(formData.minThreshold),

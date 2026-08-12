@@ -27,7 +27,7 @@ interface LabContextType {
   updateCylinder: (id: string, updates: Partial<Cylinder>) => void;
   removeCylinder: (id: string) => void;
   addConsumable: (consumable: Omit<Consumable, 'id'>) => void;
-  useConsumable: (id: string, amount: number) => void;
+  useConsumable: (id: string, amount: number, userName: string) => void;
   updateConsumable: (id: string, updates: Partial<Consumable>) => void;
   removeConsumable: (id: string) => void;
   addActivityLog: (type: ActivityLog['type'], message: string) => void;
@@ -163,12 +163,14 @@ export function LabProvider({ children }: { children: React.ReactNode }) {
     await setDoc(doc(db, 'consumables', newId), newCons);
   };
 
-  const useConsumable = async (id: string, amount: number) => {
+  const useConsumable = async (id: string, amount: number, userName: string) => {
     const cons = consumables.find((c) => c.id === id);
     if (cons) {
+      const newStock = Math.max(0, cons.stockLevel - amount);
       await updateDoc(doc(db, 'consumables', id), {
-        stockLevel: Math.max(0, cons.stockLevel - amount)
+        stockLevel: newStock
       });
+      addActivityLog('Inventory', `${userName} used ${amount} ${cons.unit} of ${cons.name} (Remaining stock: ${newStock} ${cons.unit}).`);
     }
   };
 
